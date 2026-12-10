@@ -1,0 +1,23 @@
+package com.agentharness.infrastructure.dao.po;
+
+import java.time.Instant;
+
+/**
+ * 保存一条插件安装记录。
+ *
+ * <p>调用流程：领域端口 → 基础设施适配器 → 外部系统。</p>
+ * <p>示例：适配器只实现端口契约，业务规则保留在 domain。</p>
+ * @author gaojinxin
+ */
+public record HarnessPluginPO(
+        String pluginId,
+        String displayName,
+        String pluginVersion,
+        String runtimeType,
+        String installMode,
+        String sourcePath,
+        String entrypoint,
+        String status,
+        Instant installedAt
+) {
+}

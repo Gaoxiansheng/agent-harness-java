@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DIST_ROOT="${ROOT_DIR}/dist"
+VERSION="$(sed -n '/<artifactId>agent-harness-java<\/artifactId>/{n;s/.*<version>\(.*\)<\/version>.*/\1/p;}' "${ROOT_DIR}/pom.xml")"
+PACKAGE_NAME="agent-harness-java-jar"
+PACKAGE_DIR="${DIST_ROOT}/${PACKAGE_NAME}"
+
+APP_JAR="$(find "${ROOT_DIR}/agent-harness-java-app/target" -maxdepth 1 -type f -name 'agent-harness-java-app-*.jar' ! -name '*sources.jar' ! -name '*javadoc.jar' | sort | tail -1)"
+
+if [[ -z "${APP_JAR}" ]]; then
+  (cd "${ROOT_DIR}" && mvn clean package -DskipTests)
+  APP_JAR="$(find "${ROOT_DIR}/agent-harness-java-app/target" -maxdepth 1 -type f -name 'agent-harness-java-app-*.jar' ! -name '*sources.jar' ! -name '*javadoc.jar' | sort | tail -1)"
+fi
+
+rm -rf "${PACKAGE_DIR}"
+mkdir -p "${PACKAGE_DIR}"
+cp "${APP_JAR}" "${PACKAGE_DIR}/agent-harness-java-app.jar"
+
+cat > "${PACKAGE_DIR}/start.sh" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec java -jar agent-harness-java-app.jar --spring.profiles.active=standalone "$@"
+EOF
+
+cat > "${PACKAGE_DIR}/start.bat" <<'EOF'
+@echo off
+setlocal
+cd /d "%~dp0"
+java -jar agent-harness-java-app.jar --spring.profiles.active=standalone %*
+endlocal
+EOF
+
+cat > "${PACKAGE_DIR}/README.txt" <<EOF
+agent-harness-java ${VERSION} jar-only package
+
+Requirements:
+- Java 17+
+
+Start:
+  ./start.sh
+
+Windows:
+  start.bat
+
+Console:
+  http://localhost:8090/
+
+A reachable MySQL database is required. Set DB_URL, DB_USERNAME and DB_PASSWORD before starting.
+EOF
+
+chmod +x "${PACKAGE_DIR}/start.sh"
+
+rm -f "${DIST_ROOT}/${PACKAGE_NAME}-${VERSION}.zip"
+(cd "${DIST_ROOT}" && zip -qr "${PACKAGE_NAME}-${VERSION}.zip" "${PACKAGE_NAME}")
+
+echo "Package: ${PACKAGE_DIR}"
+echo "Archive: ${DIST_ROOT}/${PACKAGE_NAME}-${VERSION}.zip"
